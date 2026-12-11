@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Padlock Shackle -->
+    <path
+        android:pathData="M42,49 V41 C42,34.37 47.37,29 54,29 C60.63,29 66,34.37 66,41 V49"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Padlock Body -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M38,49 H70 C72.76,49 75,51.24 75,54 V70 C75,72.76 72.76,75 70,75 H38 C35.24,75 33,72.76 33,70 V54 C33,51.24 35.24,49 38,49 Z" />
+
+    <!-- Minimal Sky Blue Keyhole -->
+    <path
+        android:fillColor="#0284C7"
+        android:pathData="M54,58 C55.66,58 57,59.34 57,61 C57,62.2 56.28,63.23 55.25,63.71 L55.7,67 H52.3 L52.75,63.71 C51.72,63.23 51,62.2 51,61 C51,59.34 52.34,58 54,58 Z" />
+</vector>
