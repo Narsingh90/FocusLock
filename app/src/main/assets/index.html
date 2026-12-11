@@ -1,0 +1,2305 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" id="meta-theme-color" content="#F3F9FF" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="FocusLock" />
+  <title>FocusLock — Minimal Study App Blocker</title>
+
+  <!-- Sky Blue FocusLock App Icon (Browser & Home Screen) -->
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='26' fill='%230EA5E9'/%3E%3Cpath d='M0 0h108v46C80 62 32 62 0 46V0z' fill='%2338BDF8' opacity='0.45'/%3E%3Cpath d='M42 49v-8c0-6.63 5.37-12 12-12s12 5.37 12 12v8' fill='none' stroke='%23FFFFFF' stroke-width='5.2' stroke-linecap='round'/%3E%3Crect x='33' y='49' width='42' height='27' rx='6' fill='%23FFFFFF'/%3E%3Ccircle cx='54' cy='61.5' r='3.2' fill='%230284C7'/%3E%3Cpath d='M52.5 63.5h3l.5 4.2h-4z' fill='%230284C7'/%3E%3C/svg%3E"
+  />
+  <link
+    rel="apple-touch-icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='26' fill='%230EA5E9'/%3E%3Cpath d='M0 0h108v46C80 62 32 62 0 46V0z' fill='%2338BDF8' opacity='0.45'/%3E%3Cpath d='M42 49v-8c0-6.63 5.37-12 12-12s12 5.37 12 12v8' fill='none' stroke='%23FFFFFF' stroke-width='5.2' stroke-linecap='round'/%3E%3Crect x='33' y='49' width='42' height='27' rx='6' fill='%23FFFFFF'/%3E%3Ccircle cx='54' cy='61.5' r='3.2' fill='%230284C7'/%3E%3Cpath d='M52.5 63.5h3l.5 4.2h-4z' fill='%230284C7'/%3E%3C/svg%3E"
+  />
+
+  <!-- Inter Font for crisp Swiss/Apple minimalism -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            skyBg: '#F3F9FF',
+            skyOuter: '#E5F2FF',
+            skyInk: '#0F172A',
+            skyMuted: '#64748B',
+            nightBg: '#08101A',
+            nightCard: '#0F1A28',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Base typography, touch feel & smooth theme transitions */
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      transition: background-color 0.25s ease, color 0.25s ease;
+      margin: 0;
+    }
+
+    button, a {
+      touch-action: manipulation;
+    }
+
+    /* Prevent accidental callout/selection during press-and-hold gestures */
+    .hold-gesture-btn {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Subtle scrollbar for internal scroll areas */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Ring progress smooth transition */
+    .progress-ring-circle {
+      transition: stroke-dashoffset 0.5s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+
+    /* Calm breathing pulse when focus session is active */
+    @keyframes calmPulse {
+      0%, 100% {
+        opacity: 0.16;
+        transform: scale(1);
+      }
+      50% {
+        opacity: 0.34;
+        transform: scale(1.035);
+      }
+    }
+    .ring-pulse-active {
+      animation: calmPulse 3.6s ease-in-out infinite;
+    }
+
+    /* Status dot pulse */
+    @keyframes dotPulse {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+      50% {
+        transform: scale(1.45);
+        opacity: 0.45;
+      }
+    }
+    .status-dot-pulse {
+      animation: dotPulse 2s ease-in-out infinite;
+    }
+
+    /* Overlay fade & scale */
+    @keyframes overlayIn {
+      from {
+        opacity: 0;
+        transform: scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+    .animate-overlay-in {
+      animation: overlayIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Tab fade */
+    @keyframes tabFade {
+      from {
+        opacity: 0;
+        transform: translateY(4px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .tab-fade {
+      animation: tabFade 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-[#E5F2FF] dark:bg-[#04080F] text-[#0F172A] dark:text-[#F0F9FF] min-h-screen flex items-center justify-center sm:p-6 selection:bg-sky-500/20">
+
+  <!-- Main Mobile App Shell (Centered Card on Desktop, Full-Bleed on Mobile) -->
+  <main
+    id="app-shell"
+    class="relative w-full sm:max-w-[420px] h-[100dvh] sm:h-[820px] sm:max-h-[92vh] bg-[#F3F9FF] dark:bg-[#08101A] sm:rounded-[34px] sm:border border-sky-900/[0.08] dark:border-sky-200/[0.08] sm:shadow-[0_24px_70px_-20px_rgba(2,132,199,0.16)] dark:sm:shadow-[0_24px_80px_-20px_rgba(0,0,0,0.75)] flex flex-col overflow-hidden transition-colors duration-300"
+  >
+    <!-- 1. Minimal Top Bar -->
+    <header class="flex items-center justify-between px-6 pt-5 pb-4 border-b border-sky-900/[0.06] dark:border-sky-200/[0.07] shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-7 h-7 rounded-xl bg-sky-500 dark:bg-sky-400 flex items-center justify-center shadow-sm shadow-sky-500/25">
+          <svg aria-hidden="true" class="w-3.5 h-3.5 text-white dark:text-[#08101A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="11" width="14" height="10" rx="2.5"></rect>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+          </svg>
+        </div>
+        <span class="text-[15px] font-semibold tracking-[-0.02em]">FocusLock</span>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <!-- Status Pill -->
+        <div
+          id="status-pill"
+          class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium tracking-[0.01em] bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08] text-[#64748B] dark:text-[#94A3B8] transition-all duration-300"
+        >
+          <span id="status-dot" class="w-1.5 h-1.5 rounded-full bg-sky-300 dark:bg-sky-700"></span>
+          <span id="status-text">Ready</span>
+        </div>
+
+        <!-- Theme Toggle Button -->
+        <button
+          id="theme-toggle"
+          type="button"
+          aria-label="Toggle dark mode"
+          class="w-8 h-8 rounded-full flex items-center justify-center bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F0F9FF] transition-colors active:scale-95"
+        >
+          <!-- Moon icon (shown in light mode) -->
+          <svg aria-hidden="true" class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <!-- Sun icon (shown in dark mode) -->
+          <svg aria-hidden="true" class="w-4 h-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Scrollable Main Content Container -->
+    <div class="flex-1 overflow-y-auto no-scrollbar px-6 py-5 relative">
+
+      <!-- ========================================================= -->
+      <!-- TAB 1: FOCUS TIMER                                        -->
+      <!-- ========================================================= -->
+      <section id="tab-focus" class="tab-fade flex flex-col justify-between min-h-full space-y-6">
+        <!-- Circular Timer Ring -->
+        <div class="flex flex-col items-center justify-center pt-2">
+          <div class="relative w-[236px] h-[236px] flex items-center justify-center">
+            <!-- Subtle outer sky-blue pulse glow when active -->
+            <div
+              id="ring-pulse-bg"
+              class="absolute inset-2 rounded-full bg-sky-400/25 blur-xl opacity-0 pointer-events-none transition-opacity duration-500"
+            ></div>
+
+            <svg aria-hidden="true" class="w-full h-full" viewBox="0 0 240 240">
+              <!-- Track circle -->
+              <circle
+                cx="120"
+                cy="120"
+                r="104"
+                fill="none"
+                class="stroke-sky-900/[0.08] dark:stroke-sky-200/[0.09]"
+                stroke-width="5"
+              ></circle>
+              <!-- Active progress circle -->
+              <circle
+                id="timer-progress-ring"
+                cx="120"
+                cy="120"
+                r="104"
+                fill="none"
+                stroke="#0284C7"
+                class="progress-ring-circle"
+                stroke-width="5"
+                stroke-linecap="round"
+                stroke-dasharray="653.45"
+                stroke-dashoffset="0"
+              ></circle>
+            </svg>
+
+            <!-- Center Time Display -->
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center select-none">
+              <span
+                id="timer-label"
+                class="text-[11px] uppercase tracking-[0.14em] font-medium text-[#64748B] dark:text-[#7C93B0] mb-1.5"
+              >
+                Study Session
+              </span>
+              <div
+                id="timer-display"
+                aria-live="off"
+                class="text-[48px] font-light tracking-[-0.04em] leading-none tabular-nums text-[#0F172A] dark:text-[#F0F9FF]"
+              >
+                50:00
+              </div>
+              <span
+                id="timer-blocked-summary"
+                class="mt-2.5 text-[12px] text-[#64748B] dark:text-[#8DA2BC]"
+              >
+                5 apps blocked
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Duration Presets & Custom Input (Hidden smoothly during active session) -->
+        <div id="setup-controls" class="space-y-4 transition-all duration-300">
+          <!-- Preset Pills -->
+          <div class="grid grid-cols-4 gap-2">
+            <button
+              type="button"
+              data-minutes="25"
+              class="preset-btn py-2.5 rounded-2xl text-[13px] font-medium border border-sky-900/[0.07] dark:border-sky-200/[0.08] bg-white dark:bg-[#0F1A28] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white transition-all active:scale-95"
+            >
+              25m
+            </button>
+            <button
+              type="button"
+              data-minutes="50"
+              class="preset-btn py-2.5 rounded-2xl text-[13px] font-medium border transition-all active:scale-95"
+            >
+              50m
+            </button>
+            <button
+              type="button"
+              data-minutes="90"
+              class="preset-btn py-2.5 rounded-2xl text-[13px] font-medium border border-sky-900/[0.07] dark:border-sky-200/[0.08] bg-white dark:bg-[#0F1A28] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white transition-all active:scale-95"
+            >
+              90m
+            </button>
+            <button
+              type="button"
+              id="custom-preset-btn"
+              class="py-2.5 rounded-2xl text-[13px] font-medium border border-sky-900/[0.07] dark:border-sky-200/[0.08] bg-white dark:bg-[#0F1A28] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white transition-all active:scale-95"
+            >
+              Custom
+            </button>
+          </div>
+
+          <!-- Inline Custom Minutes Selector -->
+          <div
+            id="custom-time-box"
+            class="hidden items-center justify-between px-4 py-2.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.08] dark:border-sky-200/[0.1]"
+          >
+            <label for="custom-minutes-input" class="text-[12px] text-[#64748B] dark:text-[#94A3B8]">Custom duration (min)</label>
+            <div class="flex items-center gap-2">
+              <input
+                id="custom-minutes-input"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                max="240"
+                value="45"
+                class="w-16 text-right text-[14px] font-medium bg-transparent border-b border-sky-900/20 dark:border-sky-200/20 focus:border-sky-600 dark:focus:border-sky-400 focus:outline-none py-0.5 tabular-nums"
+              />
+              <button
+                id="apply-custom-btn"
+                type="button"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-sky-600 dark:bg-sky-400 text-white dark:text-[#08101A] active:scale-95"
+              >
+                Set
+              </button>
+            </div>
+          </div>
+
+          <!-- Strict Lock Card -->
+          <div class="flex items-center justify-between px-4 py-3.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08]">
+            <div class="flex items-center gap-3 pr-3">
+              <div class="w-8 h-8 rounded-xl bg-sky-50 dark:bg-sky-500/10 border border-sky-500/15 flex items-center justify-center shrink-0">
+                <svg aria-hidden="true" class="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+                </svg>
+              </div>
+              <div>
+                <div class="text-[13px] font-medium leading-tight">Strict Lock</div>
+                <div class="text-[11px] text-[#64748B] dark:text-[#94A3B8] mt-0.5">Apps unlock only when timer ends</div>
+              </div>
+            </div>
+
+            <!-- Always-on lock indicator -->
+            <span class="px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[11px] font-medium shrink-0">
+              Always On
+            </span>
+          </div>
+        </div>
+
+        <!-- Action Buttons Area -->
+        <div class="pt-1 pb-2 space-y-2.5">
+          <!-- Idle State: Start Button -->
+          <button
+            id="start-session-btn"
+            type="button"
+            class="w-full py-4 rounded-full bg-sky-600 dark:bg-sky-400 text-white dark:text-[#08101A] text-[14px] font-medium tracking-[-0.01em] hover:bg-sky-500 dark:hover:bg-sky-300 active:scale-[0.985] transition-all shadow-sm shadow-sky-600/20"
+          >
+            Start Focus Session
+          </button>
+
+          <!-- Active State Controls (No Early Unlock) -->
+          <div id="active-controls" class="hidden space-y-2.5">
+            <!-- Calm Locked Status Badge -->
+            <div class="flex items-center justify-center gap-2 py-2 px-3 rounded-2xl bg-sky-500/[0.06] dark:bg-sky-400/[0.07] border border-sky-500/15 text-[12px] text-[#475569] dark:text-[#94A3B8]">
+              <svg aria-hidden="true" class="w-3.5 h-3.5 text-sky-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+                <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+              </svg>
+              <span>Locked until timer ends</span>
+            </div>
+
+            <!-- Emergency Calls Allowed Pill (Shown only when emergency call-only mode is enabled) -->
+            <div
+              id="emergency-active-pill"
+              class="hidden items-center justify-between px-3.5 py-2 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-[12px]"
+            >
+              <div class="flex items-center gap-2 text-amber-700 dark:text-amber-400 font-medium">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500 status-dot-pulse"></span>
+                <span>Calls Allowed (Emergency)</span>
+              </div>
+              <button
+                id="relock-calls-inline-btn"
+                type="button"
+                class="text-[11px] font-medium text-[#0F172A] dark:text-white underline underline-offset-2 hover:opacity-80"
+              >
+                Re-lock Calls
+              </button>
+            </div>
+
+            <!-- Preview Block Screen -->
+            <button
+              id="preview-block-btn"
+              type="button"
+              class="w-full py-3.5 rounded-full bg-white dark:bg-[#0F1A28] border border-sky-900/[0.08] dark:border-sky-200/[0.1] text-[#0F172A] dark:text-[#F0F9FF] text-[13.5px] font-medium hover:bg-sky-50/70 dark:hover:bg-sky-950/40 active:scale-[0.985] transition-all flex items-center justify-center gap-2"
+            >
+              <svg aria-hidden="true" class="w-4 h-4 text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+              <span>Preview Block Screen</span>
+            </button>
+
+            <!-- Subtle Emergency Call-Only Button -->
+            <button
+              id="emergency-call-btn"
+              type="button"
+              class="w-full py-3 rounded-full border border-sky-900/[0.08] dark:border-sky-200/[0.1] text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white text-[12.5px] font-medium transition-colors active:scale-[0.99] flex items-center justify-center gap-1.5"
+            >
+              <svg aria-hidden="true" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+              </svg>
+              <span id="emergency-call-btn-label">Emergency Call</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 2: APPS LIST                                          -->
+      <!-- ========================================================= -->
+      <section id="tab-apps" class="hidden tab-fade space-y-4 pb-4">
+        <!-- Header Counter & Lock Indicator -->
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-[16px] font-semibold tracking-[-0.02em]">Blocked Apps</h2>
+            <p id="apps-counter-text" class="text-[12px] text-[#64748B] dark:text-[#94A3B8] mt-0.5">
+              5 apps selected to block
+            </p>
+          </div>
+          <div
+            id="apps-locked-badge"
+            class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[11px] font-medium"
+          >
+            <svg aria-hidden="true" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+              <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+            </svg>
+            <span>Locked during session</span>
+          </div>
+        </div>
+
+        <!-- Inline Add Custom App (becomes Search Installed Apps automatically in Android APK) -->
+        <form id="add-app-form" class="flex items-center gap-2" autocomplete="off">
+          <div class="relative flex-1">
+            <input
+              id="new-app-input"
+              type="text"
+              maxlength="32"
+              aria-label="Add or search apps"
+              placeholder="+ Add app (e.g. Telegram, Netflix)"
+              class="w-full px-4 py-2.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.09] text-[13px] placeholder:text-[#94A3B8] dark:placeholder:text-[#5B708B] focus:outline-none focus:border-sky-500/50 dark:focus:border-sky-400/50 transition-colors"
+            />
+          </div>
+          <button
+            id="add-app-btn"
+            type="submit"
+            class="px-4 py-2.5 rounded-2xl bg-sky-600 dark:bg-sky-400 text-white dark:text-[#08101A] text-[12.5px] font-medium active:scale-95 transition-transform shrink-0"
+          >
+            Add
+          </button>
+        </form>
+
+        <!-- Apps List Container -->
+        <div
+          id="apps-list"
+          class="rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08] divide-y divide-sky-900/[0.05] dark:divide-sky-200/[0.06] overflow-hidden"
+        >
+          <!-- Rendered dynamically via JS -->
+        </div>
+
+        <p id="apps-active-hint" class="hidden text-center text-[11.5px] text-[#64748B] dark:text-[#7C93B0] pt-1">
+          Tap any blocked app above to preview its lock screen.
+        </p>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- TAB 3: STATS                                              -->
+      <!-- ========================================================= -->
+      <section id="tab-stats" class="hidden tab-fade space-y-5 pb-4">
+        <div>
+          <h2 class="text-[16px] font-semibold tracking-[-0.02em]">Focus Insights</h2>
+          <p class="text-[12px] text-[#64748B] dark:text-[#94A3B8] mt-0.5">Your distraction-free study progress</p>
+        </div>
+
+        <!-- 3 Minimal Summary Cards -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="p-3.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08]">
+            <div class="text-[11px] text-[#64748B] dark:text-[#94A3B8]">Today</div>
+            <div id="stat-focus-time" class="text-[18px] font-semibold tracking-[-0.02em] mt-1 tabular-nums">0m</div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08]">
+            <div class="text-[11px] text-[#64748B] dark:text-[#94A3B8]">Sessions</div>
+            <div id="stat-sessions" class="text-[18px] font-semibold tracking-[-0.02em] mt-1 tabular-nums">0</div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08]">
+            <div class="text-[11px] text-[#64748B] dark:text-[#94A3B8]">Blocked</div>
+            <div id="stat-blocked" class="text-[18px] font-semibold tracking-[-0.02em] mt-1 tabular-nums text-sky-600 dark:text-sky-400">0</div>
+          </div>
+        </div>
+
+        <!-- 7-Day Minimal Bar Visual -->
+        <div class="p-4 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08]">
+          <div class="flex items-center justify-between mb-4">
+            <span class="text-[12.5px] font-medium">Last 7 Days</span>
+            <span class="text-[11px] text-[#64748B] dark:text-[#94A3B8]">Minutes focused</span>
+          </div>
+          <div id="weekly-chart" class="grid grid-cols-7 gap-2 items-end h-[112px] pt-2">
+            <!-- Rendered dynamically via JS -->
+          </div>
+        </div>
+
+        <!-- Session History -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[12.5px] font-medium">Recent Sessions</span>
+            <button
+              id="clear-history-btn"
+              type="button"
+              class="text-[11px] font-medium text-[#64748B] dark:text-[#7C93B0] hover:text-[#0F172A] dark:hover:text-white transition-colors"
+            >
+              Reset
+            </button>
+          </div>
+          <div
+            id="session-history-list"
+            class="rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08] divide-y divide-sky-900/[0.05] dark:divide-sky-200/[0.06] overflow-hidden"
+          >
+            <!-- Rendered dynamically via JS -->
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 3-Tab Minimal Bottom Navigation -->
+    <nav aria-label="Main navigation" class="px-6 py-3 bg-[#F3F9FF]/90 dark:bg-[#08101A]/90 backdrop-blur-md border-t border-sky-900/[0.06] dark:border-sky-200/[0.07] shrink-0">
+      <div class="grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          data-tab="focus"
+          class="nav-tab flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors text-sky-600 dark:text-sky-400"
+        >
+          <svg aria-hidden="true" class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polyline points="12 7 12 12 15 14"></polyline>
+          </svg>
+          <span class="text-[10.5px] font-medium mt-1">Focus</span>
+        </button>
+
+        <button
+          type="button"
+          data-tab="apps"
+          class="nav-tab flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors text-[#64748B] dark:text-[#5B708B]"
+        >
+          <svg aria-hidden="true" class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+          </svg>
+          <span class="text-[10.5px] font-medium mt-1">Apps</span>
+        </button>
+
+        <button
+          type="button"
+          data-tab="stats"
+          class="nav-tab flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors text-[#64748B] dark:text-[#5B708B]"
+        >
+          <svg aria-hidden="true" class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+          <span class="text-[10.5px] font-medium mt-1">Stats</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- ========================================================= -->
+    <!-- "APP BLOCKED" FROSTED GLASS OVERLAY MODAL                 -->
+    <!-- ========================================================= -->
+    <div
+      id="block-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="overlay-app-title"
+      class="hidden absolute inset-0 z-50 bg-[#F3F9FF]/95 dark:bg-[#08101A]/95 backdrop-blur-xl text-[#0F172A] dark:text-[#F0F9FF] flex-col items-center justify-between p-8 text-center animate-overlay-in"
+    >
+      <!-- Top spacer for balanced minimal centering -->
+      <div class="h-4"></div>
+
+      <!-- Center minimal lock view -->
+      <div class="flex flex-col items-center">
+        <div class="w-16 h-16 rounded-3xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.08] dark:border-sky-200/[0.12] shadow-sm flex items-center justify-center mb-6">
+          <svg aria-hidden="true" class="w-7 h-7 text-sky-600 dark:text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="11" width="14" height="10" rx="2.5"></rect>
+            <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+          </svg>
+        </div>
+
+        <h3 id="overlay-app-title" class="text-[20px] font-semibold tracking-[-0.02em] text-[#0F172A] dark:text-[#F0F9FF]">
+          Instagram paused
+        </h3>
+
+        <div id="overlay-remaining-time" class="text-[32px] font-light tracking-[-0.03em] tabular-nums text-sky-600 dark:text-sky-400 mt-3">
+          49:52
+        </div>
+      </div>
+
+      <!-- Bottom action -->
+      <div class="w-full pb-2 space-y-2.5">
+        <button
+          id="back-to-study-btn"
+          type="button"
+          class="w-full py-4 rounded-full bg-sky-600 dark:bg-sky-400 text-white dark:text-[#08101A] text-[14px] font-medium hover:bg-sky-500 dark:hover:bg-sky-300 active:scale-[0.985] transition-all"
+        >
+          Back to Study
+        </button>
+        <button
+          id="overlay-emergency-btn"
+          type="button"
+          class="w-full py-2.5 rounded-full text-[12px] font-medium text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white transition-colors"
+        >
+          Emergency Call
+        </button>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- EMERGENCY CALL-ONLY CONFIRMATION SHEET                    -->
+    <!-- ========================================================= -->
+    <div
+      id="emergency-confirm-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="emergency-confirm-title"
+      class="hidden absolute inset-0 z-50 bg-slate-950/50 backdrop-blur-sm items-end sm:items-center justify-center p-4 animate-overlay-in"
+    >
+      <div class="w-full rounded-3xl bg-[#F3F9FF] dark:bg-[#0F1A28] border border-sky-900/[0.08] dark:border-sky-200/[0.1] p-6 space-y-5 shadow-2xl">
+        <div class="flex items-start gap-3.5">
+          <div class="w-10 h-10 rounded-2xl bg-amber-500/[0.12] border border-amber-500/20 flex items-center justify-center shrink-0 text-amber-600 dark:text-amber-400">
+            <svg aria-hidden="true" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+            </svg>
+          </div>
+          <div>
+            <h3 id="emergency-confirm-title" class="text-[15.5px] font-semibold tracking-[-0.02em]">Emergency Call</h3>
+            <p class="text-[12.5px] text-[#64748B] dark:text-[#94A3B8] mt-1 leading-relaxed">
+              Calls only. Other apps stay locked.
+            </p>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <!-- 2-second Hold-to-Confirm Button -->
+          <button
+            id="confirm-emergency-hold-btn"
+            type="button"
+            class="hold-gesture-btn relative w-full py-3.5 rounded-full overflow-hidden bg-sky-600 dark:bg-sky-400 text-white dark:text-[#08101A] text-[13px] font-medium active:scale-[0.99] transition-transform"
+          >
+            <span
+              id="emergency-hold-fill"
+              class="absolute inset-y-0 left-0 w-0 bg-amber-400/50 pointer-events-none transition-none"
+            ></span>
+            <span id="emergency-hold-label" class="relative z-10">Hold 2s to Allow Calls</span>
+          </button>
+
+          <button
+            id="cancel-emergency-confirm-btn"
+            type="button"
+            class="w-full py-3 rounded-full text-[12.5px] font-medium text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white transition-colors"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MINIMAL BUILT-IN EMERGENCY DIALER SHEET                   -->
+    <!-- ========================================================= -->
+    <div
+      id="emergency-dialer-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Emergency Dialer"
+      class="hidden absolute inset-0 z-50 bg-[#F3F9FF]/95 dark:bg-[#08101A]/95 backdrop-blur-xl flex-col justify-between p-6 animate-overlay-in"
+    >
+      <!-- Top Bar -->
+      <div class="flex items-center justify-between">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/[0.12] border border-amber-500/20 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-500 status-dot-pulse"></span>
+          Emergency Calls Only
+        </span>
+        <button
+          id="close-dialer-btn"
+          type="button"
+          class="px-3 py-1 rounded-full text-[12px] font-medium text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white"
+        >
+          Done
+        </button>
+      </div>
+
+      <!-- Dialer Number Display -->
+      <div class="text-center py-3">
+        <div class="text-[11px] uppercase tracking-[0.12em] text-[#64748B] dark:text-[#7C93B0] mb-1">
+          Other apps remain locked
+        </div>
+        <div class="flex items-center justify-center gap-2 min-h-[42px] px-2">
+          <span
+            id="dialer-display"
+            class="text-[28px] font-light tracking-[0.04em] tabular-nums text-[#0F172A] dark:text-[#F0F9FF] truncate"
+          ></span>
+        </div>
+        <!-- Quick Emergency 112 -->
+        <div class="mt-2">
+          <a
+            id="quick-dial-112"
+            href="tel:112"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-[12px] font-medium hover:bg-red-500/15 transition-colors"
+          >
+            <span>Quick Dial 112 (Emergency)</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Minimal 3x4 Keypad -->
+      <div class="grid grid-cols-3 gap-2.5 max-w-[270px] w-full mx-auto">
+        <button type="button" data-digit="1" class="dial-key py-3.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08] text-[20px] font-normal tabular-nums active:scale-95 transition-transform">1</button>
+        <button type="button" data-digit="2" class="dial-key py-3.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08] text-[20px] font-normal tabular-nums active:scale-95 transition-transform">2</button>
+        <button type="button" data-digit="3" class="dial-key py-3.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08] text-[20px] font-normal tabular-nums active:scale-95 transition-transform">3</button>
+        <button type="button" data-digit="4" class="dial-key py-3.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08] text-[20px] font-normal tabular-nums active:scale-95 transition-transform">4</button>
+        <button type="button" data-digit="5" class="dial-key py-3.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08] text-[20px] font-normal tabular-nums active:scale-95 transition-transform">5</button>
+        <button type="button" data-digit="6" class="dial-key py-3.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08] text-[20px] font-normal tabular-nums active:scale-95 transition-transform">6</button>
+        <button type="button" data-digit="7" class="dial-key py-3.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08] text-[20px] font-normal tabular-nums active:scale-95 transition-transform">7</button>
+        <button type="button" data-digit="8" class="dial-key py-3.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08] text-[20px] font-normal tabular-nums active:scale-95 transition-transform">8</button>
+        <button type="button" data-digit="9" class="dial-key py-3.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08] text-[20px] font-normal tabular-nums active:scale-95 transition-transform">9</button>
+        <button type="button" data-digit="+" class="dial-key py-3.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08] text-[20px] font-normal tabular-nums active:scale-95 transition-transform">+</button>
+        <button type="button" data-digit="0" class="dial-key py-3.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08] text-[20px] font-normal tabular-nums active:scale-95 transition-transform">0</button>
+        <button type="button" id="dial-backspace" class="py-3.5 rounded-2xl bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08] flex items-center justify-center text-[#64748B] dark:text-[#94A3B8] active:scale-95 transition-transform" aria-label="Backspace">
+          <svg aria-hidden="true" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
+            <line x1="18" y1="9" x2="12" y2="15"></line>
+            <line x1="12" y1="9" x2="18" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Call & Re-lock Actions -->
+      <div class="space-y-2 pt-2">
+        <a
+          id="dialer-call-link"
+          href="tel:"
+          class="w-full py-3.5 rounded-full bg-sky-600 dark:bg-sky-400 text-white dark:text-[#08101A] text-[14px] font-medium flex items-center justify-center gap-2 hover:bg-sky-500 dark:hover:bg-sky-300 active:scale-[0.985] transition-all"
+        >
+          <svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+          </svg>
+          <span>Call Now</span>
+        </a>
+        <button
+          id="relock-calls-modal-btn"
+          type="button"
+          class="w-full py-2.5 rounded-full text-[12px] font-medium text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white transition-colors"
+        >
+          Re-lock Calls & Return to Study
+        </button>
+      </div>
+    </div>
+
+    <!-- Subtle inline toast message (No alert() used) -->
+    <div
+      id="toast"
+      role="status"
+      aria-live="polite"
+      class="pointer-events-none opacity-0 translate-y-2 absolute bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#0F172A] dark:bg-sky-400 text-white dark:text-[#08101A] text-[12px] font-medium shadow-lg transition-all duration-300 whitespace-nowrap"
+    >
+      Session completed
+    </div>
+  </main>
+
+  <script>
+    /**
+     * FocusLock — Minimal Study App Blocker (Sky Blue Edition)
+     * Works seamlessly both as a Web/PWA prototype and inside the Native Android APK
+     * via window.AndroidBridge for real Instagram/YouTube/WhatsApp blocking.
+     */
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'focuslock_state_v2';
+      const RING_CIRCUMFERENCE = 2 * Math.PI * 104; // r = 104 -> ~653.45
+      const EMERGENCY_HOLD_MS = 2000;
+      const MIN_DURATION = 1;
+      const MAX_DURATION = 240;
+
+      // Safe native Android WebView bridge helper
+      const hasAndroidBridge = () =>
+        typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge !== null;
+
+      // Minimal monochrome SVG icons for popular & custom apps
+      const APP_ICONS = {
+        instagram: `<svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>`,
+        youtube: `<svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="4"></rect><polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none"></polygon></svg>`,
+        whatsapp: `<svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>`,
+        snapchat: `<svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-3 0-5 2.2-5 5.5 0 1.4.2 2.4.2 2.9 0 .5-.7 1-1.5 1.2-.5.1-.7.5-.5.9.3.5 1.1.8 1.8.9-.2 1.1-1.3 2.1-2.5 2.5-.4.1-.5.6-.2.9.8.7 2.2.9 3.2 1 .4.1.6.4.8.8.4.7 1.3 1.4 3.7 1.4s3.3-.7 3.7-1.4c.2-.4.4-.7.8-.8 1-.1 2.4-.3 3.2-1 .3-.3.2-.8-.2-.9-1.2-.4-2.3-1.4-2.5-2.5.7-.1 1.5-.4 1.8-.9.2-.4 0-.8-.5-.9-.8-.2-1.5-.7-1.5-1.2 0-.5.2-1.5.2-2.9C17 5.2 15 3 12 3z"></path></svg>`,
+        x: `<svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l16 16M20 4L4 20"></path></svg>`,
+        games: `<svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="4"></rect><path d="M6 12h4M8 10v4M15 11h.01M18 13h.01"></path></svg>`,
+        reddit: `<svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7"></circle><circle cx="9.5" cy="12.5" r="0.8" fill="currentColor"></circle><circle cx="14.5" cy="12.5" r="0.8" fill="currentColor"></circle><path d="M9.5 16c.8.6 1.6.9 2.5.9s1.7-.3 2.5-.9"></path><path d="M12 6l1.5-3 3 .8"></path></svg>`,
+        custom: `<svg aria-hidden="true" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"></rect><circle cx="12" cy="12" r="2.5"></circle></svg>`,
+      };
+
+      // Detect icon key from package name or app display name
+      function detectIconKey(pkgOrName) {
+        const s = String(pkgOrName || '').toLowerCase();
+        if (s.includes('instagram')) return 'instagram';
+        if (s.includes('youtube')) return 'youtube';
+        if (s.includes('whatsapp') || s.includes('telegram')) return 'whatsapp';
+        if (s.includes('snapchat')) return 'snapchat';
+        if (s.includes('twitter') || s === 'x' || s.includes('x (twitter)')) return 'x';
+        if (s.includes('reddit')) return 'reddit';
+        if (s.includes('game') || s.includes('pubg') || s.includes('bgmi') || s.includes('freefire') || s.includes('imobile')) return 'games';
+        return 'custom';
+      }
+
+      // Popular distracting apps auto-checked on first launch on Android
+      function isPopularDistraction(pkg) {
+        const p = String(pkg || '').toLowerCase();
+        return (
+          p.includes('instagram') ||
+          p.includes('youtube') ||
+          p.includes('whatsapp') ||
+          p.includes('snapchat') ||
+          p.includes('facebook') ||
+          p.includes('twitter') ||
+          p.includes('pubg') ||
+          p.includes('imobile') ||
+          p.includes('freefire') ||
+          p.includes('netflix') ||
+          p.includes('moj') ||
+          p.includes('sharechat')
+        );
+      }
+
+      // Local calendar date key (YYYY-MM-DD) for accurate daily rollover
+      function getLocalDateKey(dateObj) {
+        const d = dateObj || new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      // Create fresh default state (compatible across all browsers & Android WebView)
+      function createDefaultState() {
+        return {
+          theme: 'light',
+          durationMinutes: 50,
+          strictMode: true,
+          activeSession: null, // { endTime, totalSeconds, durationMinutes, emergencyCallsAllowed }
+          apps: [
+            { id: 'instagram', packageName: 'com.instagram.android', name: 'Instagram', icon: 'instagram', blocked: true },
+            { id: 'youtube', packageName: 'com.google.android.youtube', name: 'YouTube', icon: 'youtube', blocked: true },
+            { id: 'whatsapp', packageName: 'com.whatsapp', name: 'WhatsApp', icon: 'whatsapp', blocked: true },
+            { id: 'snapchat', packageName: 'com.snapchat.android', name: 'Snapchat', icon: 'snapchat', blocked: true },
+            { id: 'x', packageName: 'com.twitter.android', name: 'X (Twitter)', icon: 'x', blocked: false },
+            { id: 'games', packageName: 'com.pubg.imobile', name: 'BGMI / Games', icon: 'games', blocked: true },
+            { id: 'reddit', packageName: 'com.reddit.frontpage', name: 'Reddit', icon: 'reddit', blocked: false },
+          ],
+          stats: {
+            lastDate: getLocalDateKey(),
+            focusMinutesToday: 0,
+            sessionsCompleted: 0,
+            distractionsBlocked: 0,
+            weeklyMinutes: [0, 0, 0, 0, 0, 0, 0],
+            history: [],
+          },
+        };
+      }
+
+      // Validate and sanitize state to protect against corrupted localStorage data
+      function sanitizeState(raw) {
+        const fallback = createDefaultState();
+        if (!raw || typeof raw !== 'object') return fallback;
+
+        const theme = raw.theme === 'dark' ? 'dark' : 'light';
+
+        const parsedDuration = Number(raw.durationMinutes);
+        const durationMinutes =
+          Number.isFinite(parsedDuration) && parsedDuration >= MIN_DURATION && parsedDuration <= MAX_DURATION
+            ? Math.round(parsedDuration)
+            : fallback.durationMinutes;
+
+        // Validate apps array
+        let apps = fallback.apps;
+        if (Array.isArray(raw.apps) && raw.apps.length > 0) {
+          const validApps = raw.apps
+            .filter((item) => item && typeof item.id === 'string' && typeof item.name === 'string' && item.name.trim())
+            .map((item) => ({
+              id: item.id.slice(0, 128),
+              packageName: typeof item.packageName === 'string' ? item.packageName.slice(0, 128) : '',
+              name: item.name.trim().replace(/\s+/g, ' ').slice(0, 36),
+              icon: APP_ICONS[item.icon] ? item.icon : detectIconKey(item.packageName || item.name),
+              blocked: Boolean(item.blocked),
+              custom: Boolean(item.custom),
+            }));
+          if (validApps.length > 0) apps = validApps;
+        }
+
+        // Validate active session object
+        let activeSession = null;
+        if (raw.activeSession && typeof raw.activeSession === 'object') {
+          const endTime = Number(raw.activeSession.endTime);
+          const totalSec = Number(raw.activeSession.totalSeconds);
+          const durMin = Number(raw.activeSession.durationMinutes);
+          if (Number.isFinite(endTime) && Number.isFinite(totalSec) && totalSec > 0 && Number.isFinite(durMin) && durMin >= 1) {
+            activeSession = {
+              endTime,
+              totalSeconds: Math.round(totalSec),
+              durationMinutes: Math.max(MIN_DURATION, Math.min(MAX_DURATION, Math.round(durMin))),
+              emergencyCallsAllowed: Boolean(raw.activeSession.emergencyCallsAllowed),
+            };
+          }
+        }
+
+        // Validate stats object
+        const rawStats = raw.stats && typeof raw.stats === 'object' ? raw.stats : {};
+        let weeklyMinutes = fallback.stats.weeklyMinutes;
+        if (Array.isArray(rawStats.weeklyMinutes) && rawStats.weeklyMinutes.length === 7) {
+          weeklyMinutes = rawStats.weeklyMinutes.map((v) => {
+            const n = Number(v);
+            return Number.isFinite(n) && n >= 0 ? Math.round(n) : 0;
+          });
+        }
+
+        let history = fallback.stats.history;
+        if (Array.isArray(rawStats.history)) {
+          history = rawStats.history
+            .filter((h) => h && Number.isFinite(Number(h.duration)))
+            .slice(0, 12)
+            .map((h) => ({
+              duration: Math.max(1, Math.round(Number(h.duration))),
+              appsCount: Math.max(0, Math.round(Number(h.appsCount) || 0)),
+              timeLabel: typeof h.timeLabel === 'string' ? h.timeLabel.slice(0, 40) : 'Completed',
+              status: typeof h.status === 'string' ? h.status.slice(0, 20) : 'Completed',
+            }));
+        }
+
+        const safeNum = (val, def) => {
+          const n = Number(val);
+          return Number.isFinite(n) && n >= 0 ? Math.round(n) : def;
+        };
+
+        const cleaned = {
+          theme,
+          durationMinutes,
+          strictMode: true,
+          activeSession,
+          apps,
+          stats: {
+            lastDate: typeof rawStats.lastDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawStats.lastDate)
+              ? rawStats.lastDate
+              : getLocalDateKey(),
+            focusMinutesToday: safeNum(rawStats.focusMinutesToday, fallback.stats.focusMinutesToday),
+            sessionsCompleted: safeNum(rawStats.sessionsCompleted, fallback.stats.sessionsCompleted),
+            distractionsBlocked: safeNum(rawStats.distractionsBlocked, fallback.stats.distractionsBlocked),
+            weeklyMinutes,
+            history,
+          },
+        };
+
+        return rolloverStatsIfNewDay(cleaned);
+      }
+
+      // Automatically shift 7-day focus bars and reset daily counter when a new day starts
+      function rolloverStatsIfNewDay(targetState) {
+        try {
+          const todayKey = getLocalDateKey();
+          const prevKey = targetState.stats.lastDate;
+          if (!prevKey || prevKey === todayKey) {
+            targetState.stats.lastDate = todayKey;
+            return targetState;
+          }
+
+          const prevDate = new Date(`${prevKey}T00:00:00`);
+          const todayDate = new Date(`${todayKey}T00:00:00`);
+          const diffDays = Math.round((todayDate - prevDate) / 86400000);
+
+          if (diffDays > 0) {
+            if (diffDays >= 7) {
+              targetState.stats.weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
+            } else {
+              const shifted = targetState.stats.weeklyMinutes.slice(diffDays);
+              while (shifted.length < 7) shifted.push(0);
+              targetState.stats.weeklyMinutes = shifted;
+            }
+            targetState.stats.focusMinutesToday = 0;
+            targetState.stats.lastDate = todayKey;
+          }
+        } catch (e) {
+          // Ignore date edge cases
+        }
+        return targetState;
+      }
+
+      // Load & save persisted state safely
+      function loadState() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          return sanitizeState(JSON.parse(raw));
+        } catch (e) {
+          return createDefaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore quota or private-mode restrictions
+        }
+      }
+
+      let state = loadState();
+
+      // Sync real installed apps when running inside the Native Android APK
+      function syncNativeInstalledApps() {
+        if (!hasAndroidBridge() || typeof window.AndroidBridge.getInstalledApps !== 'function') {
+          return;
+        }
+        try {
+          const jsonStr = window.AndroidBridge.getInstalledApps();
+          const installed = JSON.parse(jsonStr);
+          if (!Array.isArray(installed) || installed.length === 0) return;
+
+          const existingByPkg = new Map();
+          state.apps.forEach((a) => {
+            if (a.packageName) existingByPkg.set(a.packageName, a);
+          });
+
+          const merged = installed
+            .filter((item) => item && item.packageName && item.name)
+            .map((item) => {
+              const pkg = String(item.packageName).trim();
+              const prev = existingByPkg.get(pkg);
+              return {
+                id: pkg,
+                packageName: pkg,
+                name: String(item.name).trim().slice(0, 36),
+                icon: detectIconKey(`${pkg} ${item.name}`),
+                blocked: prev ? Boolean(prev.blocked) : isPopularDistraction(pkg),
+                custom: false,
+              };
+            });
+
+          // Sort blocked apps first, then alphabetical
+          merged.sort((a, b) => {
+            if (a.blocked !== b.blocked) return a.blocked ? -1 : 1;
+            return a.name.localeCompare(b.name);
+          });
+
+          if (merged.length > 0) {
+            state.apps = merged;
+            saveState();
+          }
+        } catch (e) {
+          // Keep fallback apps if bridge call fails
+        }
+      }
+
+      // Runtime timer & UI interaction state
+      let isSessionActive = false;
+      let totalSeconds = state.durationMinutes * 60;
+      let remainingSeconds = totalSeconds;
+      let timerInterval = null;
+      let currentTab = 'focus';
+      let nativeSearchQuery = '';
+
+      // 2-second hold state for Emergency Call-Only confirmation
+      let emergencyHoldFrame = null;
+      let emergencyHoldStart = 0;
+      let activeHoldPointerId = null;
+      let dialedNumber = '';
+
+      // Two-tap inline reset confirmation state
+      let resetArmed = false;
+      let resetArmTimer = null;
+
+      // DOM Elements
+      const htmlEl = document.documentElement;
+      const metaThemeColor = document.getElementById('meta-theme-color');
+      const themeToggleBtn = document.getElementById('theme-toggle');
+      const statusPill = document.getElementById('status-pill');
+      const statusDot = document.getElementById('status-dot');
+      const statusText = document.getElementById('status-text');
+
+      const timerRing = document.getElementById('timer-progress-ring');
+      const ringPulseBg = document.getElementById('ring-pulse-bg');
+      const timerDisplay = document.getElementById('timer-display');
+      const timerLabel = document.getElementById('timer-label');
+      const timerBlockedSummary = document.getElementById('timer-blocked-summary');
+
+      const setupControls = document.getElementById('setup-controls');
+      const activeControls = document.getElementById('active-controls');
+      const startSessionBtn = document.getElementById('start-session-btn');
+      const previewBlockBtn = document.getElementById('preview-block-btn');
+      const emergencyCallBtn = document.getElementById('emergency-call-btn');
+      const emergencyCallBtnLabel = document.getElementById('emergency-call-btn-label');
+      const emergencyActivePill = document.getElementById('emergency-active-pill');
+      const relockCallsInlineBtn = document.getElementById('relock-calls-inline-btn');
+
+      const presetBtns = document.querySelectorAll('.preset-btn');
+      const customPresetBtn = document.getElementById('custom-preset-btn');
+      const customTimeBox = document.getElementById('custom-time-box');
+      const customMinutesInput = document.getElementById('custom-minutes-input');
+      const applyCustomBtn = document.getElementById('apply-custom-btn');
+
+      const appsListEl = document.getElementById('apps-list');
+      const appsCounterText = document.getElementById('apps-counter-text');
+      const appsLockedBadge = document.getElementById('apps-locked-badge');
+      const appsActiveHint = document.getElementById('apps-active-hint');
+      const addAppForm = document.getElementById('add-app-form');
+      const newAppInput = document.getElementById('new-app-input');
+      const addAppBtn = document.getElementById('add-app-btn');
+
+      const blockOverlay = document.getElementById('block-overlay');
+      const overlayAppTitle = document.getElementById('overlay-app-title');
+      const overlayRemainingTime = document.getElementById('overlay-remaining-time');
+      const backToStudyBtn = document.getElementById('back-to-study-btn');
+      const overlayEmergencyBtn = document.getElementById('overlay-emergency-btn');
+
+      const emergencyConfirmModal = document.getElementById('emergency-confirm-modal');
+      const confirmEmergencyHoldBtn = document.getElementById('confirm-emergency-hold-btn');
+      const emergencyHoldFill = document.getElementById('emergency-hold-fill');
+      const emergencyHoldLabel = document.getElementById('emergency-hold-label');
+      const cancelEmergencyConfirmBtn = document.getElementById('cancel-emergency-confirm-btn');
+
+      const emergencyDialerModal = document.getElementById('emergency-dialer-modal');
+      const closeDialerBtn = document.getElementById('close-dialer-btn');
+      const dialerDisplay = document.getElementById('dialer-display');
+      const dialerCallLink = document.getElementById('dialer-call-link');
+      const quickDial112 = document.getElementById('quick-dial-112');
+      const dialBackspaceBtn = document.getElementById('dial-backspace');
+      const relockCallsModalBtn = document.getElementById('relock-calls-modal-btn');
+      const dialKeys = document.querySelectorAll('.dial-key');
+
+      const statFocusTime = document.getElementById('stat-focus-time');
+      const statSessions = document.getElementById('stat-sessions');
+      const statBlocked = document.getElementById('stat-blocked');
+      const weeklyChart = document.getElementById('weekly-chart');
+      const sessionHistoryList = document.getElementById('session-history-list');
+      const clearHistoryBtn = document.getElementById('clear-history-btn');
+
+      const navTabs = document.querySelectorAll('.nav-tab');
+      const toastEl = document.getElementById('toast');
+      let toastTimeout = null;
+
+      // ---------------------------------------------------------
+      // Utility Helpers
+      // ---------------------------------------------------------
+      function formatTime(seconds) {
+        const safe = Math.max(0, Math.floor(seconds));
+        const m = Math.floor(safe / 60);
+        const s = safe % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function formatMinutesReadable(mins) {
+        const safe = Math.max(0, Math.round(mins));
+        if (safe < 60) return `${safe}m`;
+        const h = Math.floor(safe / 60);
+        const m = safe % 60;
+        return m === 0 ? `${h}h` : `${h}h ${m}m`;
+      }
+
+      function showToast(message) {
+        toastEl.textContent = message;
+        toastEl.classList.remove('opacity-0', 'translate-y-2');
+        toastEl.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          toastEl.classList.add('opacity-0', 'translate-y-2');
+          toastEl.classList.remove('opacity-100', 'translate-y-0');
+        }, 2400);
+      }
+
+      function gentleVibrate(pattern) {
+        try {
+          if (navigator && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(pattern);
+          }
+        } catch (e) {
+          // Ignore unsupported environments
+        }
+      }
+
+      function getBlockedApps() {
+        return state.apps.filter((a) => a.blocked);
+      }
+
+      function getBlockedPackages() {
+        return getBlockedApps()
+          .map((a) => a.packageName || a.id)
+          .filter(Boolean);
+      }
+
+      function isModalOpen(el) {
+        return !el.classList.contains('hidden');
+      }
+
+      // ---------------------------------------------------------
+      // Theme Management
+      // ---------------------------------------------------------
+      function applyTheme() {
+        const isDark = state.theme === 'dark';
+        if (isDark) {
+          htmlEl.classList.add('dark');
+        } else {
+          htmlEl.classList.remove('dark');
+        }
+
+        if (metaThemeColor) {
+          metaThemeColor.setAttribute('content', isDark ? '#08101A' : '#F3F9FF');
+        }
+
+        if (hasAndroidBridge() && typeof window.AndroidBridge.setDarkStatusBar === 'function') {
+          try {
+            window.AndroidBridge.setDarkStatusBar(isDark);
+          } catch (e) {
+            // Ignore bridge error
+          }
+        }
+
+        updateTimerVisuals();
+      }
+
+      themeToggleBtn.addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        saveState();
+        applyTheme();
+      });
+
+      // ---------------------------------------------------------
+      // Navigation Tabs
+      // ---------------------------------------------------------
+      function switchTab(tabName) {
+        const sections = {
+          focus: document.getElementById('tab-focus'),
+          apps: document.getElementById('tab-apps'),
+          stats: document.getElementById('tab-stats'),
+        };
+
+        if (!sections[tabName]) return;
+        currentTab = tabName;
+
+        Object.entries(sections).forEach(([key, el]) => {
+          if (key === tabName) {
+            el.classList.remove('hidden');
+          } else {
+            el.classList.add('hidden');
+          }
+        });
+
+        navTabs.forEach((btn) => {
+          const active = btn.dataset.tab === tabName;
+          btn.setAttribute('aria-current', active ? 'page' : 'false');
+          if (active) {
+            btn.classList.add('text-sky-600', 'dark:text-sky-400');
+            btn.classList.remove('text-[#64748B]', 'dark:text-[#5B708B]');
+          } else {
+            btn.classList.remove('text-sky-600', 'dark:text-sky-400');
+            btn.classList.add('text-[#64748B]', 'dark:text-[#5B708B]');
+          }
+        });
+
+        if (tabName === 'stats') {
+          rolloverStatsIfNewDay(state);
+          renderStats();
+        }
+        if (tabName === 'apps') renderApps();
+      }
+
+      navTabs.forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // ---------------------------------------------------------
+      // Timer & Presets
+      // ---------------------------------------------------------
+      function updatePresetStyles() {
+        const isStandard = [25, 50, 90].includes(state.durationMinutes);
+        presetBtns.forEach((btn) => {
+          const mins = Number(btn.dataset.minutes);
+          if (mins === state.durationMinutes) {
+            btn.className =
+              'preset-btn py-2.5 rounded-2xl text-[13px] font-medium border border-sky-600 dark:border-sky-400 bg-sky-600 dark:bg-sky-400 text-white dark:text-[#08101A] transition-all active:scale-95';
+          } else {
+            btn.className =
+              'preset-btn py-2.5 rounded-2xl text-[13px] font-medium border border-sky-900/[0.07] dark:border-sky-200/[0.08] bg-white dark:bg-[#0F1A28] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white transition-all active:scale-95';
+          }
+        });
+
+        if (!isStandard) {
+          customPresetBtn.className =
+            'py-2.5 rounded-2xl text-[13px] font-medium border border-sky-600 dark:border-sky-400 bg-sky-600 dark:bg-sky-400 text-white dark:text-[#08101A] transition-all active:scale-95';
+          customPresetBtn.textContent = `${state.durationMinutes}m`;
+        } else {
+          customPresetBtn.className =
+            'py-2.5 rounded-2xl text-[13px] font-medium border border-sky-900/[0.07] dark:border-sky-200/[0.08] bg-white dark:bg-[#0F1A28] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white transition-all active:scale-95';
+          customPresetBtn.textContent = 'Custom';
+        }
+      }
+
+      function setDuration(mins) {
+        if (isSessionActive) return;
+        state.durationMinutes = Math.max(MIN_DURATION, Math.min(MAX_DURATION, Math.round(mins)));
+        totalSeconds = state.durationMinutes * 60;
+        remainingSeconds = totalSeconds;
+        saveState();
+        updatePresetStyles();
+        updateTimerVisuals();
+      }
+
+      presetBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          customTimeBox.classList.add('hidden');
+          customTimeBox.classList.remove('flex');
+          setDuration(Number(btn.dataset.minutes));
+        });
+      });
+
+      customPresetBtn.addEventListener('click', () => {
+        if (isSessionActive) return;
+        const isHidden = customTimeBox.classList.contains('hidden');
+        if (isHidden) {
+          customTimeBox.classList.remove('hidden');
+          customTimeBox.classList.add('flex');
+          customMinutesInput.value = state.durationMinutes;
+          customMinutesInput.focus();
+          customMinutesInput.select();
+        } else {
+          customTimeBox.classList.add('hidden');
+          customTimeBox.classList.remove('flex');
+        }
+      });
+
+      applyCustomBtn.addEventListener('click', () => {
+        const val = parseInt(customMinutesInput.value, 10);
+        if (isNaN(val) || val < MIN_DURATION || val > MAX_DURATION) {
+          showToast(`Enter ${MIN_DURATION} to ${MAX_DURATION} minutes`);
+          customMinutesInput.focus();
+          return;
+        }
+        setDuration(val);
+        customTimeBox.classList.add('hidden');
+        customTimeBox.classList.remove('flex');
+        showToast(`Timer set to ${val}m`);
+      });
+
+      customMinutesInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          applyCustomBtn.click();
+        }
+      });
+
+      function updateEmergencyUI() {
+        const callsAllowed = Boolean(isSessionActive && state.activeSession && state.activeSession.emergencyCallsAllowed);
+        if (callsAllowed) {
+          emergencyActivePill.classList.remove('hidden');
+          emergencyActivePill.classList.add('flex');
+          emergencyCallBtnLabel.textContent = 'Open Emergency Dialer';
+        } else {
+          emergencyActivePill.classList.add('hidden');
+          emergencyActivePill.classList.remove('flex');
+          emergencyCallBtnLabel.textContent = 'Emergency Call';
+        }
+      }
+
+      function updateTimerVisuals() {
+        const clampedRemaining = Math.min(totalSeconds, Math.max(0, remainingSeconds));
+        const formatted = formatTime(clampedRemaining);
+
+        timerDisplay.textContent = formatted;
+        overlayRemainingTime.textContent = formatted;
+
+        // Update browser tab title subtly while active
+        document.title = isSessionActive ? `${formatted} · FocusLock` : 'FocusLock — Minimal Study App Blocker';
+
+        // Update blocked app count label inside the ring
+        const blockedCount = getBlockedApps().length;
+        timerBlockedSummary.textContent =
+          blockedCount === 1 ? '1 app blocked' : `${blockedCount} apps blocked`;
+
+        // Update circular SVG progress ring safely
+        const progress = totalSeconds > 0 ? Math.min(1, Math.max(0, clampedRemaining / totalSeconds)) : 0;
+        const offset = RING_CIRCUMFERENCE * (1 - progress);
+        timerRing.style.strokeDasharray = `${RING_CIRCUMFERENCE}`;
+        timerRing.style.strokeDashoffset = `${offset}`;
+
+        const isDark = state.theme === 'dark';
+
+        if (isSessionActive) {
+          timerRing.style.stroke = isDark ? '#38BDF8' : '#0EA5E9';
+          ringPulseBg.classList.remove('opacity-0');
+          ringPulseBg.classList.add('ring-pulse-active');
+          timerLabel.textContent = 'Focusing';
+
+          statusPill.className =
+            'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium tracking-[0.01em] bg-sky-500/10 border border-sky-500/20 text-sky-600 dark:text-sky-400 transition-all duration-300';
+          statusDot.className = 'w-1.5 h-1.5 rounded-full bg-sky-500 status-dot-pulse';
+          statusText.textContent = 'Blocking';
+        } else {
+          timerRing.style.stroke = isDark ? '#38BDF8' : '#0284C7';
+          ringPulseBg.classList.add('opacity-0');
+          ringPulseBg.classList.remove('ring-pulse-active');
+          timerLabel.textContent = 'Study Session';
+
+          statusPill.className =
+            'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium tracking-[0.01em] bg-white dark:bg-[#0F1A28] border border-sky-900/[0.07] dark:border-sky-200/[0.08] text-[#64748B] dark:text-[#94A3B8] transition-all duration-300';
+          statusDot.className = 'w-1.5 h-1.5 rounded-full bg-sky-300 dark:bg-sky-700';
+          statusText.textContent = 'Ready';
+        }
+      }
+
+      // ---------------------------------------------------------
+      // Strict No-Early-Unlock Session Engine
+      // ---------------------------------------------------------
+      function syncTimerTick() {
+        if (!state.activeSession) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+          return;
+        }
+        const secsLeft = Math.ceil((state.activeSession.endTime - Date.now()) / 1000);
+        if (secsLeft <= 0) {
+          completeSession();
+        } else {
+          remainingSeconds = Math.min(totalSeconds, secsLeft);
+          updateTimerVisuals();
+        }
+      }
+
+      function beginCountdownLoop() {
+        clearInterval(timerInterval);
+        timerInterval = setInterval(syncTimerTick, 500);
+      }
+
+      function applyActiveSessionUI() {
+        customTimeBox.classList.add('hidden');
+        customTimeBox.classList.remove('flex');
+        setupControls.classList.add('hidden');
+        startSessionBtn.classList.add('hidden');
+        activeControls.classList.remove('hidden');
+        updateEmergencyUI();
+        updateTimerVisuals();
+        renderApps();
+      }
+
+      function startSession() {
+        // Double-tap guard
+        if (isSessionActive || state.activeSession) return;
+
+        if (getBlockedApps().length === 0) {
+          showToast('Select at least 1 app to block');
+          switchTab('apps');
+          return;
+        }
+
+        // In Native Android APK: require Accessibility Service before locking
+        if (hasAndroidBridge() && typeof window.AndroidBridge.isAccessibilityEnabled === 'function') {
+          try {
+            if (!window.AndroidBridge.isAccessibilityEnabled()) {
+              showToast('Enable FocusLock in Accessibility Settings');
+              if (typeof window.AndroidBridge.openAccessibilitySettings === 'function') {
+                window.AndroidBridge.openAccessibilitySettings();
+              }
+              return;
+            }
+          } catch (e) {
+            // Continue gracefully
+          }
+        }
+
+        rolloverStatsIfNewDay(state);
+
+        isSessionActive = true;
+        totalSeconds = state.durationMinutes * 60;
+        remainingSeconds = totalSeconds;
+        const endTime = Date.now() + totalSeconds * 1000;
+
+        state.activeSession = {
+          endTime,
+          totalSeconds,
+          durationMinutes: state.durationMinutes,
+          emergencyCallsAllowed: false,
+        };
+        saveState();
+
+        // Activate native real-time Android app blocker
+        if (hasAndroidBridge() && typeof window.AndroidBridge.startFocusLock === 'function') {
+          try {
+            window.AndroidBridge.startFocusLock(endTime, JSON.stringify(getBlockedPackages()));
+          } catch (e) {
+            // Ignore bridge error
+          }
+        }
+
+        applyActiveSessionUI();
+        beginCountdownLoop();
+        gentleVibrate(25);
+      }
+
+      function completeSession() {
+        // Idempotent guard to prevent double-recording stats
+        if (!state.activeSession && !isSessionActive) return;
+
+        clearInterval(timerInterval);
+        timerInterval = null;
+
+        const completedSession = state.activeSession;
+        const mins = completedSession ? completedSession.durationMinutes : state.durationMinutes;
+
+        // Clear session immediately before updating UI/stats
+        isSessionActive = false;
+        state.activeSession = null;
+
+        // Stop native Android app blocker
+        if (hasAndroidBridge() && typeof window.AndroidBridge.stopFocusLock === 'function') {
+          try {
+            window.AndroidBridge.stopFocusLock();
+          } catch (e) {
+            // Ignore bridge error
+          }
+        }
+
+        rolloverStatsIfNewDay(state);
+
+        // Record completed session stats
+        state.stats.focusMinutesToday += mins;
+        state.stats.sessionsCompleted += 1;
+        state.stats.weeklyMinutes[6] = (state.stats.weeklyMinutes[6] || 0) + mins;
+
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        state.stats.history.unshift({
+          duration: mins,
+          appsCount: getBlockedApps().length,
+          timeLabel: `Today, ${timeStr}`,
+          status: 'Completed',
+        });
+        if (state.stats.history.length > 12) state.stats.history.pop();
+        saveState();
+
+        resetSessionUI();
+        gentleVibrate([70, 50, 70]);
+        showToast(`Time's up! ${mins}m session completed`);
+      }
+
+      function resetSessionUI() {
+        remainingSeconds = state.durationMinutes * 60;
+        totalSeconds = remainingSeconds;
+        setupControls.classList.remove('hidden');
+        startSessionBtn.classList.remove('hidden');
+        activeControls.classList.add('hidden');
+        closeBlockOverlay();
+        closeEmergencyConfirm();
+        closeEmergencyDialer();
+        updateEmergencyUI();
+        updateTimerVisuals();
+        renderApps();
+        renderStats();
+      }
+
+      function restoreActiveSession() {
+        if (!state.activeSession || !state.activeSession.endTime) {
+          if (isSessionActive) {
+            isSessionActive = false;
+            clearInterval(timerInterval);
+            timerInterval = null;
+            resetSessionUI();
+          }
+          return;
+        }
+
+        const secsLeft = Math.ceil((state.activeSession.endTime - Date.now()) / 1000);
+        if (secsLeft <= 0) {
+          completeSession();
+          return;
+        }
+
+        isSessionActive = true;
+        totalSeconds = state.activeSession.totalSeconds;
+        remainingSeconds = Math.min(totalSeconds, secsLeft);
+
+        // Re-sync native Android blocker state on app reopen
+        if (hasAndroidBridge() && typeof window.AndroidBridge.startFocusLock === 'function') {
+          try {
+            window.AndroidBridge.startFocusLock(
+              state.activeSession.endTime,
+              JSON.stringify(getBlockedPackages())
+            );
+            if (typeof window.AndroidBridge.setEmergencyCallsAllowed === 'function') {
+              window.AndroidBridge.setEmergencyCallsAllowed(
+                Boolean(state.activeSession.emergencyCallsAllowed)
+              );
+            }
+          } catch (e) {
+            // Ignore bridge error
+          }
+        }
+
+        applyActiveSessionUI();
+        beginCountdownLoop();
+      }
+
+      startSessionBtn.addEventListener('click', startSession);
+
+      // Immediately resync countdown when returning from phone sleep or background tab
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          if (state.activeSession) {
+            syncTimerTick();
+          } else {
+            rolloverStatsIfNewDay(state);
+            if (currentTab === 'stats') renderStats();
+          }
+        }
+      });
+
+      window.addEventListener('focus', () => {
+        if (state.activeSession) syncTimerTick();
+      });
+
+      // Cross-tab synchronization
+      window.addEventListener('storage', (e) => {
+        if (e.key !== STORAGE_KEY) return;
+        state = loadState();
+        applyTheme();
+        updatePresetStyles();
+        restoreActiveSession();
+        renderApps();
+        renderStats();
+      });
+
+      // Native Android callback triggered when user tries to open a blocked app
+      window.onNativeAppBlocked = function (appName) {
+        if (!state.activeSession) return;
+        syncTimerTick();
+        if (!isSessionActive) return;
+        state.stats.distractionsBlocked += 1;
+        saveState();
+        renderStats();
+        openBlockOverlay(appName || 'App', true);
+      };
+
+      // ---------------------------------------------------------
+      // Emergency Call-Only Flow (2s Hold Confirmation + Dialer)
+      // ---------------------------------------------------------
+      function openEmergencyConfirm() {
+        if (!isSessionActive) return;
+        if (state.activeSession && state.activeSession.emergencyCallsAllowed) {
+          openEmergencyDialer();
+          return;
+        }
+        emergencyHoldFill.style.width = '0%';
+        emergencyHoldLabel.textContent = 'Hold 2s to Allow Calls';
+        emergencyConfirmModal.classList.remove('hidden');
+        emergencyConfirmModal.classList.add('flex');
+      }
+
+      function closeEmergencyConfirm() {
+        stopEmergencyHold();
+        emergencyConfirmModal.classList.add('hidden');
+        emergencyConfirmModal.classList.remove('flex');
+      }
+
+      function startEmergencyHold(e) {
+        if (e) e.preventDefault();
+        if (!isSessionActive || emergencyHoldFrame) return;
+
+        // Capture pointer so tiny finger movements on mobile do not cancel the hold
+        if (e && typeof e.pointerId === 'number' && confirmEmergencyHoldBtn.setPointerCapture) {
+          try {
+            confirmEmergencyHoldBtn.setPointerCapture(e.pointerId);
+            activeHoldPointerId = e.pointerId;
+          } catch (err) {
+            activeHoldPointerId = null;
+          }
+        }
+
+        emergencyHoldStart = performance.now();
+
+        function tick(now) {
+          const elapsed = now - emergencyHoldStart;
+          const pct = Math.min(100, (elapsed / EMERGENCY_HOLD_MS) * 100);
+          emergencyHoldFill.style.width = `${pct}%`;
+
+          const remainingSec = Math.max(0.1, (EMERGENCY_HOLD_MS - elapsed) / 1000).toFixed(1);
+          emergencyHoldLabel.textContent = `Keep holding (${remainingSec}s)...`;
+
+          if (elapsed >= EMERGENCY_HOLD_MS) {
+            stopEmergencyHold();
+            if (state.activeSession) {
+              state.activeSession.emergencyCallsAllowed = true;
+              saveState();
+            }
+            if (hasAndroidBridge() && typeof window.AndroidBridge.setEmergencyCallsAllowed === 'function') {
+              try {
+                window.AndroidBridge.setEmergencyCallsAllowed(true);
+              } catch (err) {
+                // Ignore bridge error
+              }
+            }
+            closeEmergencyConfirm();
+            closeBlockOverlay();
+            updateEmergencyUI();
+            openEmergencyDialer();
+            gentleVibrate(40);
+            showToast('Emergency calls enabled');
+            return;
+          }
+
+          emergencyHoldFrame = requestAnimationFrame(tick);
+        }
+
+        emergencyHoldFrame = requestAnimationFrame(tick);
+      }
+
+      function stopEmergencyHold() {
+        if (emergencyHoldFrame) {
+          cancelAnimationFrame(emergencyHoldFrame);
+          emergencyHoldFrame = null;
+        }
+        if (activeHoldPointerId !== null && confirmEmergencyHoldBtn.releasePointerCapture) {
+          try {
+            confirmEmergencyHoldBtn.releasePointerCapture(activeHoldPointerId);
+          } catch (err) {
+            // Ignore already-released pointer
+          }
+          activeHoldPointerId = null;
+        }
+        emergencyHoldFill.style.width = '0%';
+        emergencyHoldLabel.textContent = 'Hold 2s to Allow Calls';
+      }
+
+      function updateDialerDisplay() {
+        if (dialedNumber) {
+          dialerDisplay.textContent = dialedNumber;
+          dialerDisplay.classList.remove('text-[#94A3B8]', 'dark:text-[#5B708B]', 'text-[20px]');
+          dialerDisplay.classList.add('text-[#0F172A]', 'dark:text-[#F0F9FF]', 'text-[28px]');
+          const safeDial = dialedNumber.replace(/[^0-9+*#]/g, '');
+          dialerCallLink.setAttribute('href', `tel:${safeDial}`);
+        } else {
+          dialerDisplay.textContent = 'Enter number';
+          dialerDisplay.classList.remove('text-[#0F172A]', 'dark:text-[#F0F9FF]', 'text-[28px]');
+          dialerDisplay.classList.add('text-[#94A3B8]', 'dark:text-[#5B708B]', 'text-[20px]');
+          dialerCallLink.setAttribute('href', 'tel:');
+        }
+      }
+
+      function openEmergencyDialer() {
+        if (!isSessionActive) return;
+        dialedNumber = '';
+        updateDialerDisplay();
+        emergencyDialerModal.classList.remove('hidden');
+        emergencyDialerModal.classList.add('flex');
+      }
+
+      function closeEmergencyDialer() {
+        emergencyDialerModal.classList.add('hidden');
+        emergencyDialerModal.classList.remove('flex');
+      }
+
+      function relockCalls() {
+        if (state.activeSession) {
+          state.activeSession.emergencyCallsAllowed = false;
+          saveState();
+        }
+        if (hasAndroidBridge() && typeof window.AndroidBridge.setEmergencyCallsAllowed === 'function') {
+          try {
+            window.AndroidBridge.setEmergencyCallsAllowed(false);
+          } catch (e) {
+            // Ignore bridge error
+          }
+        }
+        closeEmergencyDialer();
+        updateEmergencyUI();
+        showToast('Calls re-locked');
+      }
+
+      function appendDialDigit(digit) {
+        if (dialedNumber.length >= 15) return;
+        if (digit === '+' && dialedNumber.length > 0) return;
+        dialedNumber += digit;
+        updateDialerDisplay();
+      }
+
+      function triggerCall(numberStr) {
+        const cleanNum = String(numberStr || '').replace(/[^0-9+*#]/g, '');
+        if (!cleanNum) {
+          showToast('Enter a number first');
+          return false;
+        }
+        if (hasAndroidBridge() && typeof window.AndroidBridge.openDialer === 'function') {
+          try {
+            window.AndroidBridge.openDialer(cleanNum);
+            return true;
+          } catch (e) {
+            // Fall back to default link behavior
+          }
+        }
+        return false;
+      }
+
+      emergencyCallBtn.addEventListener('click', openEmergencyConfirm);
+      overlayEmergencyBtn.addEventListener('click', openEmergencyConfirm);
+      cancelEmergencyConfirmBtn.addEventListener('click', closeEmergencyConfirm);
+
+      emergencyConfirmModal.addEventListener('click', (e) => {
+        if (e.target === emergencyConfirmModal) closeEmergencyConfirm();
+      });
+
+      confirmEmergencyHoldBtn.addEventListener('pointerdown', startEmergencyHold);
+      confirmEmergencyHoldBtn.addEventListener('pointerup', stopEmergencyHold);
+      confirmEmergencyHoldBtn.addEventListener('pointercancel', stopEmergencyHold);
+      confirmEmergencyHoldBtn.addEventListener('lostpointercapture', stopEmergencyHold);
+      confirmEmergencyHoldBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      confirmEmergencyHoldBtn.addEventListener('keydown', (e) => {
+        if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+          startEmergencyHold(e);
+        }
+      });
+      confirmEmergencyHoldBtn.addEventListener('keyup', (e) => {
+        if (e.key === ' ' || e.key === 'Enter') {
+          stopEmergencyHold();
+        }
+      });
+
+      closeDialerBtn.addEventListener('click', closeEmergencyDialer);
+      relockCallsModalBtn.addEventListener('click', relockCalls);
+      relockCallsInlineBtn.addEventListener('click', relockCalls);
+
+      dialKeys.forEach((btn) => {
+        btn.addEventListener('click', () => appendDialDigit(btn.dataset.digit));
+      });
+
+      dialBackspaceBtn.addEventListener('click', () => {
+        dialedNumber = dialedNumber.slice(0, -1);
+        updateDialerDisplay();
+      });
+
+      dialerCallLink.addEventListener('click', (e) => {
+        if (!dialedNumber) {
+          e.preventDefault();
+          showToast('Enter a number first');
+          return;
+        }
+        if (hasAndroidBridge()) {
+          e.preventDefault();
+          triggerCall(dialedNumber);
+        }
+      });
+
+      quickDial112.addEventListener('click', (e) => {
+        if (hasAndroidBridge()) {
+          e.preventDefault();
+          triggerCall('112');
+        }
+      });
+
+      // Global keyboard shortcuts
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (isModalOpen(emergencyConfirmModal)) {
+            closeEmergencyConfirm();
+          } else if (isModalOpen(emergencyDialerModal)) {
+            closeEmergencyDialer();
+          } else if (!customTimeBox.classList.contains('hidden')) {
+            customTimeBox.classList.add('hidden');
+            customTimeBox.classList.remove('flex');
+          }
+          return;
+        }
+
+        if (isModalOpen(emergencyDialerModal)) {
+          if (/^[0-9+]$/.test(e.key)) {
+            e.preventDefault();
+            appendDialDigit(e.key);
+          } else if (e.key === 'Backspace') {
+            e.preventDefault();
+            dialedNumber = dialedNumber.slice(0, -1);
+            updateDialerDisplay();
+          }
+        }
+      });
+
+      // ---------------------------------------------------------
+      // "App Blocked" Frosted Overlay
+      // ---------------------------------------------------------
+      let lastOverlayWasNative = false;
+
+      function openBlockOverlay(appName, fromNative) {
+        if (!isSessionActive) return;
+        lastOverlayWasNative = Boolean(fromNative);
+        const blocked = getBlockedApps();
+        const targetName =
+          appName ||
+          (blocked.length > 0
+            ? blocked[Math.floor(Math.random() * blocked.length)].name
+            : 'Instagram');
+        overlayAppTitle.textContent = `${targetName} paused`;
+        overlayRemainingTime.textContent = formatTime(remainingSeconds);
+        blockOverlay.classList.remove('hidden');
+        blockOverlay.classList.add('flex');
+      }
+
+      function closeBlockOverlay() {
+        blockOverlay.classList.add('hidden');
+        blockOverlay.classList.remove('flex');
+      }
+
+      previewBlockBtn.addEventListener('click', () => openBlockOverlay(null, false));
+
+      backToStudyBtn.addEventListener('click', () => {
+        if (!lastOverlayWasNative) {
+          state.stats.distractionsBlocked += 1;
+          saveState();
+          renderStats();
+        }
+        lastOverlayWasNative = false;
+        closeBlockOverlay();
+        showToast('Stay focused');
+      });
+
+      // ---------------------------------------------------------
+      // Apps List Management (Web Add + Android Installed Search)
+      // ---------------------------------------------------------
+      function configureAppsInputMode() {
+        if (hasAndroidBridge()) {
+          newAppInput.placeholder = 'Search installed apps...';
+          addAppBtn.textContent = 'Clear';
+        } else {
+          newAppInput.placeholder = '+ Add app (e.g. Telegram, Netflix)';
+          addAppBtn.textContent = 'Add';
+        }
+      }
+
+      function renderApps() {
+        configureAppsInputMode();
+        const blockedCount = getBlockedApps().length;
+        appsCounterText.textContent =
+          blockedCount === 1 ? '1 app selected to block' : `${blockedCount} apps selected to block`;
+
+        if (isSessionActive) {
+          appsLockedBadge.classList.remove('hidden');
+          appsLockedBadge.classList.add('flex');
+          appsActiveHint.classList.remove('hidden');
+          if (!hasAndroidBridge()) {
+            newAppInput.disabled = true;
+            addAppBtn.disabled = true;
+            newAppInput.classList.add('opacity-50', 'cursor-not-allowed');
+            addAppBtn.classList.add('opacity-50', 'cursor-not-allowed');
+          }
+        } else {
+          appsLockedBadge.classList.add('hidden');
+          appsLockedBadge.classList.remove('flex');
+          appsActiveHint.classList.add('hidden');
+          newAppInput.disabled = false;
+          addAppBtn.disabled = false;
+          newAppInput.classList.remove('opacity-50', 'cursor-not-allowed');
+          addAppBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+
+        const query = hasAndroidBridge() ? nativeSearchQuery.trim().toLowerCase() : '';
+        const visibleApps = query
+          ? state.apps.filter((a) => a.name.toLowerCase().includes(query))
+          : state.apps;
+
+        appsListEl.innerHTML = '';
+
+        if (visibleApps.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'px-4 py-6 text-center text-[12px] text-[#64748B] dark:text-[#94A3B8]';
+          empty.textContent = 'No matching apps found.';
+          appsListEl.appendChild(empty);
+          return;
+        }
+
+        visibleApps.forEach((app) => {
+          const row = document.createElement('div');
+          row.className = `flex items-center justify-between px-4 py-3.5 transition-colors ${
+            isSessionActive && app.blocked
+              ? 'cursor-pointer hover:bg-sky-50/70 dark:hover:bg-sky-950/30'
+              : ''
+          }`;
+
+          if (isSessionActive && app.blocked) {
+            row.addEventListener('click', () => openBlockOverlay(app.name, false));
+          }
+
+          const left = document.createElement('div');
+          left.className = 'flex items-center gap-3 min-w-0';
+
+          const iconBox = document.createElement('div');
+          iconBox.className = `w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${
+            app.blocked
+              ? 'bg-sky-600 dark:bg-sky-400 text-white dark:text-[#08101A] border-transparent'
+              : 'bg-sky-50/80 dark:bg-[#152233] text-[#64748B] dark:text-[#8DA2BC] border-sky-900/[0.06] dark:border-sky-200/[0.07]'
+          }`;
+          iconBox.innerHTML = APP_ICONS[app.icon] || APP_ICONS.custom;
+
+          const textWrap = document.createElement('div');
+          textWrap.className = 'min-w-0';
+
+          const nameEl = document.createElement('div');
+          nameEl.className = 'text-[13.5px] font-medium truncate';
+          nameEl.textContent = app.name;
+
+          const subEl = document.createElement('div');
+          subEl.className = 'text-[11px] text-[#64748B] dark:text-[#8DA2BC]';
+          subEl.textContent = app.blocked
+            ? isSessionActive
+              ? 'Blocked · Tap to preview'
+              : 'Will be blocked'
+            : 'Allowed';
+
+          textWrap.appendChild(nameEl);
+          textWrap.appendChild(subEl);
+          left.appendChild(iconBox);
+          left.appendChild(textWrap);
+
+          const right = document.createElement('div');
+          right.className = 'flex items-center gap-2 shrink-0';
+
+          if (app.custom && !isSessionActive) {
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.setAttribute('aria-label', `Remove ${app.name}`);
+            removeBtn.className =
+              'w-7 h-7 rounded-full flex items-center justify-center text-[#94A3B8] hover:text-red-500 transition-colors';
+            removeBtn.innerHTML = `<svg aria-hidden="true" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+            removeBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              state.apps = state.apps.filter((a) => a.id !== app.id);
+              saveState();
+              renderApps();
+              updateTimerVisuals();
+            });
+            right.appendChild(removeBtn);
+          }
+
+          // Minimal iOS-style toggle button
+          const toggleBtn = document.createElement('button');
+          toggleBtn.type = 'button';
+          toggleBtn.disabled = isSessionActive;
+          toggleBtn.setAttribute('role', 'switch');
+          toggleBtn.setAttribute('aria-checked', String(app.blocked));
+          toggleBtn.setAttribute('aria-label', `Block ${app.name}`);
+          toggleBtn.className = `relative w-11 h-6 rounded-full transition-colors duration-200 focus:outline-none ${
+            app.blocked
+              ? isSessionActive
+                ? 'bg-sky-500/80'
+                : 'bg-sky-600 dark:bg-sky-400'
+              : 'bg-sky-900/[0.12] dark:bg-sky-200/[0.14]'
+          } ${isSessionActive ? 'opacity-70 cursor-not-allowed' : 'cursor-pointer'}`;
+
+          const thumb = document.createElement('span');
+          thumb.className = `block w-5 h-5 rounded-full shadow-sm transform transition-transform duration-200 ${
+            app.blocked
+              ? 'translate-x-[22px] bg-white dark:bg-[#08101A]'
+              : 'translate-x-[2px] bg-white dark:bg-[#CBD5E1]'
+          }`;
+
+          toggleBtn.appendChild(thumb);
+          toggleBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isSessionActive) return;
+            app.blocked = !app.blocked;
+            saveState();
+            renderApps();
+            updateTimerVisuals();
+          });
+
+          right.appendChild(toggleBtn);
+          row.appendChild(left);
+          row.appendChild(right);
+          appsListEl.appendChild(row);
+        });
+      }
+
+      newAppInput.addEventListener('input', () => {
+        if (hasAndroidBridge()) {
+          nativeSearchQuery = newAppInput.value;
+          renderApps();
+        }
+      });
+
+      addAppForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+
+        // In Android APK mode, form button clears search filter
+        if (hasAndroidBridge()) {
+          nativeSearchQuery = '';
+          newAppInput.value = '';
+          renderApps();
+          return;
+        }
+
+        if (isSessionActive) {
+          showToast('Cannot edit apps during a session');
+          return;
+        }
+
+        const name = newAppInput.value.trim().replace(/\s+/g, ' ');
+        if (!name) return;
+
+        if (state.apps.length >= 30) {
+          showToast('Maximum 30 apps reached');
+          return;
+        }
+
+        const exists = state.apps.some((a) => a.name.toLowerCase() === name.toLowerCase());
+        if (exists) {
+          showToast(`${name} is already in your list`);
+          return;
+        }
+
+        state.apps.unshift({
+          id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          packageName: '',
+          name,
+          icon: detectIconKey(name),
+          blocked: true,
+          custom: true,
+        });
+        newAppInput.value = '';
+        saveState();
+        renderApps();
+        updateTimerVisuals();
+        showToast(`${name} added to block list`);
+      });
+
+      // ---------------------------------------------------------
+      // Stats & Session History
+      // ---------------------------------------------------------
+      function renderStats() {
+        statFocusTime.textContent = formatMinutesReadable(state.stats.focusMinutesToday);
+        statSessions.textContent = String(state.stats.sessionsCompleted);
+        statBlocked.textContent = String(state.stats.distractionsBlocked);
+
+        const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const todayIdx = new Date().getDay();
+        const weekly =
+          Array.isArray(state.stats.weeklyMinutes) && state.stats.weeklyMinutes.length === 7
+            ? state.stats.weeklyMinutes
+            : [0, 0, 0, 0, 0, 0, 0];
+        const maxVal = Math.max(...weekly, 30);
+
+        weeklyChart.innerHTML = '';
+        weekly.forEach((mins, idx) => {
+          const dayOffset = 6 - idx;
+          const label = idx === 6 ? 'Today' : dayNames[(todayIdx - dayOffset + 7) % 7];
+          const heightPct = Math.max(8, Math.round((mins / maxVal) * 100));
+          const isToday = idx === 6;
+
+          const col = document.createElement('div');
+          col.className = 'flex flex-col items-center justify-end h-full gap-1.5';
+
+          const barTrack = document.createElement('div');
+          barTrack.className = 'w-full flex-1 flex items-end justify-center';
+
+          const bar = document.createElement('div');
+          bar.title = `${label}: ${mins}m`;
+          bar.style.height = `${heightPct}%`;
+          bar.className = `w-full max-w-[26px] rounded-lg transition-all duration-500 ${
+            isToday
+              ? 'bg-sky-500 dark:bg-sky-400'
+              : mins > 0
+                ? 'bg-sky-900/70 dark:bg-sky-200/70'
+                : 'bg-sky-900/[0.07] dark:bg-sky-200/[0.09]'
+          }`;
+
+          const dayLabel = document.createElement('span');
+          dayLabel.className = `text-[10px] ${
+            isToday
+              ? 'font-semibold text-[#0F172A] dark:text-[#F0F9FF]'
+              : 'text-[#64748B] dark:text-[#5B708B]'
+          }`;
+          dayLabel.textContent = label;
+
+          barTrack.appendChild(bar);
+          col.appendChild(barTrack);
+          col.appendChild(dayLabel);
+          weeklyChart.appendChild(col);
+        });
+
+        sessionHistoryList.innerHTML = '';
+        if (!Array.isArray(state.stats.history) || state.stats.history.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'px-4 py-6 text-center text-[12px] text-[#64748B] dark:text-[#94A3B8]';
+          empty.textContent = 'No completed study sessions yet.';
+          sessionHistoryList.appendChild(empty);
+          return;
+        }
+
+        state.stats.history.forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between px-4 py-3';
+
+          const left = document.createElement('div');
+          const title = document.createElement('div');
+          title.className = 'text-[13px] font-medium';
+          title.textContent = `${item.duration}m Study Session`;
+
+          const meta = document.createElement('div');
+          meta.className = 'text-[11px] text-[#64748B] dark:text-[#8DA2BC] mt-0.5';
+          meta.textContent = `${item.timeLabel} · ${item.appsCount} apps blocked`;
+
+          left.appendChild(title);
+          left.appendChild(meta);
+
+          const badge = document.createElement('span');
+          badge.className =
+            'px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[10.5px] font-medium shrink-0';
+          badge.textContent = item.status || 'Completed';
+
+          row.appendChild(left);
+          row.appendChild(badge);
+          sessionHistoryList.appendChild(row);
+        });
+      }
+
+      // Safe two-tap inline reset
+      function disarmResetButton() {
+        resetArmed = false;
+        clearTimeout(resetArmTimer);
+        clearHistoryBtn.textContent = 'Reset';
+        clearHistoryBtn.classList.remove('text-red-500', 'dark:text-red-400');
+      }
+
+      clearHistoryBtn.addEventListener('click', () => {
+        if (!resetArmed) {
+          resetArmed = true;
+          clearHistoryBtn.textContent = 'Tap again to reset';
+          clearHistoryBtn.classList.add('text-red-500', 'dark:text-red-400');
+          clearTimeout(resetArmTimer);
+          resetArmTimer = setTimeout(disarmResetButton, 3000);
+          return;
+        }
+
+        disarmResetButton();
+        state.stats = {
+          lastDate: getLocalDateKey(),
+          focusMinutesToday: 0,
+          sessionsCompleted: 0,
+          distractionsBlocked: 0,
+          weeklyMinutes: [0, 0, 0, 0, 0, 0, 0],
+          history: [],
+        };
+        saveState();
+        renderStats();
+        showToast('Stats reset');
+      });
+
+      // ---------------------------------------------------------
+      // Initialize App Safely on Load
+      // ---------------------------------------------------------
+      function initApp() {
+        try {
+          syncNativeInstalledApps();
+          applyTheme();
+          updatePresetStyles();
+          updateEmergencyUI();
+          updateTimerVisuals();
+          renderApps();
+          renderStats();
+          restoreActiveSession();
+        } catch (err) {
+          state = createDefaultState();
+          saveState();
+          applyTheme();
+          updatePresetStyles();
+          updateTimerVisuals();
+          renderApps();
+          renderStats();
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initApp);
+      } else {
+        initApp();
+      }
+    })();
+  </script>
+</body>
+</html>
